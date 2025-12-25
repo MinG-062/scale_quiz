@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Notion Scale Quiz Badge</title>
+  <style>
+    :root{
+      --bg:#0b0f17;
+      --card:#121a2a;
+      --card2:#0f1624;
+      --line:rgba(255,255,255,.10);
+      --line2:rgba(255,255,255,.18);
+      --text:rgba(255,255,255,.92);
+      --muted:rgba(255,255,255,.60);
+      --root:#ff79c6;
+      --scale:#8bd3ff;
+      --pick:#ffd166;
+      --shadow: 0 12px 30px rgba(0,0,0,.45);
+      --r:16px;
+    }
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", Arial, sans-serif;
+      background:
+        radial-gradient(1200px 600px at 30% 0%, rgba(110,168,255,.12), transparent 60%),
+        radial-gradient(1000px 700px at 70% 20%, rgba(255,121,198,.10), transparent 60%),
+        var(--bg);
+      color:var(--text);
+    }
+    .wrap{
+      width:min(980px, 100%);
+      margin:0 auto;
+      padding:14px 14px 16px;
+    }
+    .top{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:14px;
+      margin-bottom:10px;
+      flex-wrap:wrap;
+    }
+    .title .h1{
+      font-size:18px;
+      font-weight:800;
+      letter-spacing:.2px;
+    }
+    .title .sub{
+      margin-top:4px;
+      font-size:12px;
+      color:var(--muted);
+    }
+    .panel{
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.04), transparent 45%), var(--card);
+      border:1px solid var(--line);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+    }
+
+    /* Fretboard */
+    .fretboard{
+      background: linear-gradient(180deg, rgba(255,255,255,.04), transparent 40%), var(--card2);
+      border:1px solid var(--line);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      padding:12px 12px 10px;
+      overflow:hidden;
+    }
+    .fb-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:10px;
+      flex-wrap:wrap;
+    }
+    .legend{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-size:12px;
+      color:var(--muted);
+      flex-wrap:wrap;
+    }
+    .dot{
+      width:10px;height:10px;border-radius:999px;
+      display:inline-block;
+      border:1px solid rgba(255,255,255,.18);
+      margin-right:6px;
+    }
+    .dot.root{ background:var(--root); }
+    .dot.scale{ background:var(--scale); }
+    .dot.pick{ background:rgba(255,209,102,.65); border-color: rgba(255,209,102,.9); }
+
+    .range{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-size:12px;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .range input{ width:180px; }
+
+    .fb-grid{
+      border:1px solid var(--line);
+      border-radius: 12px;
+      overflow:hidden;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.035), transparent 60%),
+        linear-gradient(90deg, rgba(255,255,255,.02), rgba(255,255,255,.01));
+    }
+    .row{
+      display:grid;
+      grid-auto-flow:column;
+      border-top:1px solid var(--line);
+    }
+    .row:first-child{ border-top:none; }
+    .cell{
+      position:relative;
+      min-height:46px;
+      border-left:1px solid var(--line);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      cursor:pointer;
+      user-select:none;
+    }
+    .cell:first-child{ border-left:none; }
+    .cell.nut{ background: rgba(255,255,255,.04); }
+    .cell.nut:after{
+      content:"";
+      position:absolute;
+      right:-1px; top:0; bottom:0;
+      width:3px;
+      background: rgba(255,255,255,.22);
+    }
+
+    .note{
+      width:28px;height:28px;
+      border-radius:999px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-weight:800;
+      font-size:12px;
+      border:1px solid rgba(255,255,255,.20);
+      box-shadow: 0 8px 14px rgba(0,0,0,.35);
+      letter-spacing:.2px;
+    }
+    .note.scale{
+      background: rgba(139,211,255,.16);
+      color: rgba(255,255,255,.92);
+    }
+    .note.root{
+      background: rgba(255,121,198,.18);
+      border-color: rgba(255,121,198,.55);
+    }
+    /* picked note outline (always visible if cell selected) */
+    .note.picked{
+      outline: 2px solid rgba(255,209,102,.95);
+      outline-offset: 2px;
+    }
+    .note.nolabel{ color:transparent; }
+
+    .fretnums{
+      display:grid;
+      grid-auto-flow:column;
+      margin-top:10px;
+      font-size:11px;
+      color:var(--muted);
+    }
+    .fretnums span{ text-align:center; padding:2px 0 0; }
+
+    /* Controls */
+    .controls{
+      padding:12px;
+      display:grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap:12px;
+    }
+    @media (max-width: 640px){
+      .controls{ grid-template-columns: 1fr; }
+      .controls .wide{ grid-column:auto; }
+    }
+    .ctl label{
+      display:block;
+      font-size:12px;
+      color:var(--muted);
+      margin-bottom:6px;
+    }
+    select, button{
+      font-family: inherit;
+    }
+    select{
+      width:100%;
+      padding:10px 10px;
+      border-radius: 12px;
+      border:1px solid var(--line2);
+      background: rgba(0,0,0,.25);
+      color: var(--text);
+      outline:none;
+    }
+    .toggle{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:10px 10px;
+      border-radius: 12px;
+      border:1px solid var(--line2);
+      background: rgba(0,0,0,.18);
+    }
+    .toggle input{ transform: scale(1.05); }
+
+    .seg{
+      display:flex;
+      gap:8px;
+    }
+    .seg-btn{
+      flex:1;
+      padding:10px 10px;
+      border-radius: 12px;
+      border:1px solid var(--line2);
+      background: rgba(0,0,0,.18);
+      color: var(--text);
+      cursor:pointer;
+      font-weight:800;
+    }
+    .seg-btn.active{
+      border-color: rgba(110,168,255,.70);
+      background: rgba(110,168,255,.18);
+    }
+
+    .wide{ grid-column: span 2; }
+
+    /* Results */
+    .results{
+      padding:12px;
+    }
+    .result-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-bottom:8px;
+    }
+    .pickedLine{
+      font-size:12px;
+      color:var(--muted);
+    }
+    .chips{
+      display:flex;
+      gap:6px;
+      flex-wrap:wrap;
+      margin-top:6px;
+    }
+    .chip{
+      font-size:12px;
+      padding:6px 8px;
+      border-radius: 999px;
+      border:1px solid var(--line2);
+      background: rgba(0,0,0,.18);
+      color: var(--text);
+    }
+    .btnRow{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+    .btn{
+      padding:10px 10px;
+      border-radius: 12px;
+      border:1px solid var(--line2);
+      background: rgba(0,0,0,.18);
+      color: var(--text);
+      cursor:pointer;
+      font-weight:800;
+    }
+    .btn.primary{
+      border-color: rgba(255,209,102,.75);
+      background: rgba(255,209,102,.14);
+    }
+
+    .list{
+      margin-top:10px;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    .item{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:10px 10px;
+      border-radius: 14px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      cursor:pointer;
+    }
+    .item:hover{ border-color: rgba(255,255,255,.22); }
+    .item .name{ font-weight:850; font-size:13px; }
+    .item .meta{ font-size:12px; color:var(--muted); }
+    .pill{
+      font-size:12px;
+      padding:6px 8px;
+      border-radius:999px;
+      border:1px solid rgba(110,168,255,.40);
+      background: rgba(110,168,255,.12);
+      color: rgba(255,255,255,.92);
+      white-space:nowrap;
+    }
+
+    .foot{
+      margin-top:10px;
+      color:var(--muted);
+      font-size:11px;
+      padding:0 2px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="title">
+        <div class="h1" id="titleLine">Scale Quiz Badge</div>
+        <div class="sub">프렛을 눌러 음을 고르면 → 해당 음들을 포함하는 스케일을 찾아 표시합니다</div>
+      </div>
+    </header>
+
+    <main class="panel">
+      <section class="fretboard">
+        <div class="fb-head">
+          <div class="legend">
+            <span><span class="dot pick"></span>선택한 음</span>
+            <span><span class="dot root"></span>표시 스케일 Root</span>
+            <span><span class="dot scale"></span>표시 스케일 음</span>
+          </div>
+          <div class="range">
+            <label for="maxFret">프렛</label>
+            <input id="maxFret" type="range" min="12" max="24" step="1" value="12" />
+            <span id="maxFretLabel">0–12</span>
+          </div>
+        </div>
+
+        <div id="fbGrid" class="fb-grid" aria-label="Guitar fretboard"></div>
+        <div class="fretnums" id="fretNums"></div>
+      </section>
+
+      <section class="card controls">
+        <div class="ctl">
+          <label>모드</label>
+          <div class="seg">
+            <button id="modePick" class="seg-btn active" type="button">퀴즈(선택)</button>
+            <button id="modeView" class="seg-btn" type="button">보기(잠금)</button>
+          </div>
+        </div>
+
+        <div class="ctl">
+          <label>음이름 표기</label>
+          <div class="toggle">
+            <input id="showNames" type="checkbox" checked />
+            <label for="showNames">표시</label>
+          </div>
+        </div>
+
+        <div class="ctl wide">
+          <label>표시할 스케일(리스트에서 선택)</label>
+          <select id="displayScaleSel"></select>
+        </div>
+
+        <div class="ctl wide">
+          <label>빠른 동작</label>
+          <div class="btnRow">
+            <button class="btn primary" id="clearSel" type="button">선택 음 전체 해제</button>
+            <button class="btn" id="keepBest" type="button">최상 후보 스케일 표시</button>
+            <button class="btn" id="hideScale" type="button">스케일 표시 끄기</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card results">
+        <div class="result-head">
+          <div>
+            <div class="pickedLine">선택된 음(피치클래스):</div>
+            <div class="chips" id="pickedChips"></div>
+          </div>
+          <div class="pickedLine" id="matchSummary"></div>
+        </div>
+
+        <div class="list" id="candidateList"></div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      Strings: top = 1st (High E), bottom = 6th (Low E) · Standard tuning (EADGBE)
+    </footer>
+  </div>
+
+<script>
+(() => {
+  // ========= Music basics (sharps only) =========
+  const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const pcToNote = (pc) => NOTE_NAMES[(pc + 1200) % 12];
+  const noteToPc = (name) => NOTE_NAMES.indexOf(name);
+
+  // Standard tuning pitch classes (6->1): E2 A2 D3 G3 B3 E4
+  const TUNING_6_TO_1 = ["E","A","D","G","B","E"].map(noteToPc);
+
+  const SCALES = [
+    { id:"ionian", label:"Major (Ionian)",       intervals:[0,2,4,5,7,9,11] },
+    { id:"dorian", label:"Dorian",              intervals:[0,2,3,5,7,9,10] },
+    { id:"phryg",  label:"Phrygian",            intervals:[0,1,3,5,7,8,10] },
+    { id:"lyd",    label:"Lydian",              intervals:[0,2,4,6,7,9,11] },
+    { id:"mixo",   label:"Mixolydian",          intervals:[0,2,4,5,7,9,10] },
+    { id:"aeol",   label:"Minor (Aeolian)",     intervals:[0,2,3,5,7,8,10] },
+    { id:"locr",   label:"Locrian",             intervals:[0,1,3,5,6,8,10] },
+    { id:"pentaM", label:"Major Pentatonic",    intervals:[0,2,4,7,9] },
+    { id:"penta",  label:"Minor Pentatonic",    intervals:[0,3,5,7,10] },
+    { id:"blues",  label:"Blues",               intervals:[0,3,5,6,7,10] },
+  ];
+
+  function scaleSet(rootPc, intervals){
+    const s = new Set();
+    for (const i of intervals) s.add((rootPc + i) % 12);
+    return s;
+  }
+
+  // ========= DOM =========
+  const titleLine = document.getElementById("titleLine");
+  const fbGrid = document.getElementById("fbGrid");
+  const fretNums = document.getElementById("fretNums");
+
+  const maxFret = document.getElementById("maxFret");
+  const maxFretLabel = document.getElementById("maxFretLabel");
+
+  const modePick = document.getElementById("modePick");
+  const modeView = document.getElementById("modeView");
+
+  const showNames = document.getElementById("showNames");
+
+  const displayScaleSel = document.getElementById("displayScaleSel");
+  const clearSel = document.getElementById("clearSel");
+  const keepBest = document.getElementById("keepBest");
+  const hideScale = document.getElementById("hideScale");
+
+  const pickedChips = document.getElementById("pickedChips");
+  const matchSummary = document.getElementById("matchSummary");
+  const candidateList = document.getElementById("candidateList");
+
+  // ========= State =========
+  const state = {
+    maxFret: 12,
+    quizMode: true,          // true: clickable, false: view lock
+    showNames: true,
+    // clicked positions => store per cell, but matching is by pitch class set
+    pickedCells: new Set(),  // key = `${row}-${fret}` (row: 0=1st string top)
+    pickedPCs: new Set(),    // pitch classes selected
+    // scale overlay currently displayed
+    overlay: null,           // { rootPc, scaleObj } or null
+    candidates: [],          // computed list
+  };
+
+  // ========= Helpers =========
+  function cellKey(row, fret){ return `${row}-${fret}`; }
+
+  function pcAt(rowTopToBottom, fret){
+    // row 0 is 1st string (high E), but tuning array is 6->1.
+    const stringIndex6to1 = 5 - rowTopToBottom;
+    return (TUNING_6_TO_1[stringIndex6to1] + fret) % 12;
+  }
+
+  function rebuildPickedPCs(){
+    const pcs = new Set();
+    for (const key of state.pickedCells){
+      const [r,f] = key.split("-").map(Number);
+      pcs.add(pcAt(r, f));
+    }
+    state.pickedPCs = pcs;
+  }
+
+  function pcsToSortedNotes(pcs){
+    const arr = Array.from(pcs).sort((a,b)=>a-b);
+    return arr.map(pcToNote);
+  }
+
+  function buildFretNums(maxF){
+    fretNums.innerHTML = "";
+    const cols = maxF + 1;
+    for (let f = 0; f <= maxF; f++){
+      const sp = document.createElement("span");
+      sp.textContent = String(f);
+      fretNums.appendChild(sp);
+    }
+    fretNums.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  }
+
+  // ========= Candidate matching =========
+  function computeCandidates(){
+    const picked = state.pickedPCs;
+    const pickedCount = picked.size;
+
+    // No selection => empty list
+    if (pickedCount === 0){
+      state.candidates = [];
+      return;
+    }
+
+    const list = [];
+    for (let rootPc = 0; rootPc < 12; rootPc++){
+      for (const sc of SCALES){
+        const set = scaleSet(rootPc, sc.intervals);
+        // check subset
+        let ok = true;
+        for (const pc of picked){
+          if (!set.has(pc)) { ok = false; break; }
+        }
+        if (!ok) continue;
+
+        // scoring: smaller scales that still contain all notes get higher specificity
+        // also prefer fewer "extra notes" beyond picked
+        const scaleSize = set.size;
+        const extra = scaleSize - pickedCount;
+        // bonus if root is included in picked (common in chord guessing)
+        const rootIncluded = picked.has(rootPc) ? 1 : 0;
+        // higher is better
+        const score = (rootIncluded * 100) + (50 - extra) + (pickedCount * 2);
+
+        list.push({
+          rootPc,
+          rootName: pcToNote(rootPc),
+          scale: sc,
+          scaleSize,
+          extra,
+          rootIncluded,
+          score
+        });
+      }
+    }
+
+    // sort: score desc, then extra asc, then scaleSize asc, then name
+    list.sort((a,b) =>
+      (b.score - a.score) ||
+      (a.extra - b.extra) ||
+      (a.scaleSize - b.scaleSize) ||
+      ((a.rootName + a.scale.label).localeCompare(b.rootName + b.scale.label))
+    );
+
+    // keep top N
+    state.candidates = list.slice(0, 18);
+  }
+
+  // ========= Overlay scale select =========
+  function refreshOverlaySelect(){
+    displayScaleSel.innerHTML = "";
+    const opt0 = document.createElement("option");
+    opt0.value = "";
+    opt0.textContent = "— (스케일 표시 없음)";
+    displayScaleSel.appendChild(opt0);
+
+    for (const c of state.candidates){
+      const opt = document.createElement("option");
+      opt.value = `${c.rootPc}|${c.scale.id}`;
+      opt.textContent = `${c.rootName} ${c.scale.label}`;
+      displayScaleSel.appendChild(opt);
+    }
+
+    // try keep current overlay selected if still in list
+    if (state.overlay){
+      const v = `${state.overlay.rootPc}|${state.overlay.scale.id}`;
+      displayScaleSel.value = v;
+      if (displayScaleSel.value !== v) displayScaleSel.value = "";
+    } else {
+      displayScaleSel.value = "";
+    }
+  }
+
+  // ========= Render =========
+  function renderPickedChips(){
+    pickedChips.innerHTML = "";
+    const notes = pcsToSortedNotes(state.pickedPCs);
+    for (const n of notes){
+      const ch = document.createElement("span");
+      ch.className = "chip";
+      ch.textContent = n;
+      pickedChips.appendChild(ch);
+    }
+  }
+
+  function renderCandidates(){
+    candidateList.innerHTML = "";
+
+    if (state.pickedPCs.size === 0){
+      matchSummary.textContent = "프렛을 클릭해서 음을 선택하세요.";
+      return;
+    }
+
+    if (state.candidates.length === 0){
+      matchSummary.textContent = "일치 후보 없음 (선택음을 줄이거나 바꿔보세요).";
+      return;
+    }
+
+    const best = state.candidates[0];
+    matchSummary.textContent =
+      `후보 ${state.candidates.length}개 · 최상: ${best.rootName} ${best.scale.label} (추가음 ${best.extra}개)`;
+
+    for (const c of state.candidates){
+      const item = document.createElement("div");
+      item.className = "item";
+      const left = document.createElement("div");
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = `${c.rootName} ${c.scale.label}`;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = `선택음 포함 · 추가음 ${c.extra}개${c.rootIncluded ? " · Root 포함" : ""}`;
+      left.appendChild(name);
+      left.appendChild(meta);
+
+      const right = document.createElement("div");
+      right.className = "pill";
+      right.textContent = `표시`;
+
+      item.appendChild(left);
+      item.appendChild(right);
+
+      item.addEventListener("click", () => {
+        state.overlay = { rootPc: c.rootPc, scale: c.scale };
+        const v = `${c.rootPc}|${c.scale.id}`;
+        displayScaleSel.value = v;
+        renderAll();
+      });
+
+      candidateList.appendChild(item);
+    }
+  }
+
+  function renderFretboard(){
+    const cols = state.maxFret + 1;
+    fbGrid.innerHTML = "";
+    fbGrid.style.display = "grid";
+    fbGrid.style.gridTemplateRows = `repeat(6, 1fr)`;
+
+    const overlaySet = (state.overlay)
+      ? scaleSet(state.overlay.rootPc, state.overlay.scale.intervals)
+      : null;
+
+    for (let row = 0; row < 6; row++){ // row 0=1st string (top)
+      const rowDiv = document.createElement("div");
+      rowDiv.className = "row";
+      rowDiv.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+      for (let fret = 0; fret <= state.maxFret; fret++){
+        const cell = document.createElement("div");
+        cell.className = "cell " + (fret === 0 ? "nut" : "fret");
+
+        const pc = pcAt(row, fret);
+        const key = cellKey(row, fret);
+
+        // overlay note?
+        if (overlaySet && overlaySet.has(pc)){
+          const note = document.createElement("div");
+          const isRoot = (pc === state.overlay.rootPc);
+          note.className = "note " + (isRoot ? "root" : "scale") + (state.showNames ? "" : " nolabel");
+          note.textContent = pcToNote(pc);
+
+          if (state.pickedCells.has(key)){
+            note.classList.add("picked");
+          }
+          cell.appendChild(note);
+        } else if (state.pickedCells.has(key)) {
+          // no overlay but selected cell => show selected note bubble (gold outline feel)
+          const note = document.createElement("div");
+          note.className = "note scale picked" + (state.showNames ? "" : " nolabel");
+          note.textContent = pcToNote(pc);
+          cell.appendChild(note);
+        }
+
+        // click behavior
+        cell.addEventListener("click", () => {
+          if (!state.quizMode) return;
+
+          if (state.pickedCells.has(key)) state.pickedCells.delete(key);
+          else state.pickedCells.add(key);
+
+          rebuildPickedPCs();
+          computeCandidates();
+          refreshOverlaySelect();
+          renderAll();
+        });
+
+        rowDiv.appendChild(cell);
+      }
+
+      fbGrid.appendChild(rowDiv);
+    }
+
+    buildFretNums(state.maxFret);
+    maxFretLabel.textContent = `0–${state.maxFret}`;
+  }
+
+  function renderTitle(){
+    if (state.overlay){
+      titleLine.textContent = `선택음 기반 후보 스케일 표시: ${pcToNote(state.overlay.rootPc)} ${state.overlay.scale.label}`;
+    } else {
+      titleLine.textContent = `Scale Quiz Badge`;
+    }
+  }
+
+  function renderAll(){
+    renderTitle();
+    renderPickedChips();
+    renderFretboard();
+    renderCandidates();
+  }
+
+  // ========= Events =========
+  maxFret.value = String(state.maxFret);
+  maxFret.addEventListener("input", () => {
+    state.maxFret = Number(maxFret.value);
+    renderAll();
+  });
+
+  showNames.checked = state.showNames;
+  showNames.addEventListener("change", () => {
+    state.showNames = showNames.checked;
+    renderAll();
+  });
+
+  function setModeQuiz(on){
+    state.quizMode = on;
+    modePick.classList.toggle("active", on);
+    modeView.classList.toggle("active", !on);
+  }
+  modePick.addEventListener("click", () => setModeQuiz(true));
+  modeView.addEventListener("click", () => setModeQuiz(false));
+
+  clearSel.addEventListener("click", () => {
+    state.pickedCells.clear();
+    rebuildPickedPCs();
+    computeCandidates();
+    state.overlay = null;
+    refreshOverlaySelect();
+    renderAll();
+  });
+
+  keepBest.addEventListener("click", () => {
+    if (state.candidates.length === 0) return;
+    const best = state.candidates[0];
+    state.overlay = { rootPc: best.rootPc, scale: best.scale };
+    displayScaleSel.value = `${best.rootPc}|${best.scale.id}`;
+    renderAll();
+  });
+
+  hideScale.addEventListener("click", () => {
+    state.overlay = null;
+    displayScaleSel.value = "";
+    renderAll();
+  });
+
+  displayScaleSel.addEventListener("change", () => {
+    const v = displayScaleSel.value;
+    if (!v){
+      state.overlay = null;
+      renderAll();
+      return;
+    }
+    const [rootStr, scaleId] = v.split("|");
+    const rootPc = Number(rootStr);
+    const sc = SCALES.find(s => s.id === scaleId);
+    if (!sc) { state.overlay = null; renderAll(); return; }
+    state.overlay = { rootPc, scale: sc };
+    renderAll();
+  });
+
+  // ========= Init =========
+  // start: no selection, no candidates
+  refreshOverlaySelect();
+  renderAll();
+})();
+</script>
+</body>
+</html>
